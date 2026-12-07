@@ -4,12 +4,17 @@
   vars:
     resources_dir_remote: /var/www/gjp/upload/
     local_backup_dir: "{{ lookup('env', 'HOME') }}/Library/CloudStorage/OneDrive-Personal/GJP-AI/Backup/gjp/upload/"
-    rsync_remote_source: "{{ (ansible_user is defined) | ternary(ansible_user ~ '@', '') }}{{ ansible_host | default(inventory_hostname) }}:{{ resources_dir_remote }}"
+    rsync_remote_user: "{{ backup_upload_remote_user | default(hostvars[inventory_hostname].ansible_user | default(hostvars[inventory_hostname].ansible_ssh_user | default('root'))) }}"
+    rsync_remote_host: "{{ hostvars[inventory_hostname].ansible_host | default(inventory_hostname) }}"
+    rsync_remote_port: "{{ hostvars[inventory_hostname].ansible_port | default(22) }}"
+    rsync_remote_key: "{{ hostvars[inventory_hostname].ansible_ssh_private_key_file | default('') }}"
+    rsync_remote_common_args: "{{ hostvars[inventory_hostname].ansible_ssh_common_args | default('') }}"
+    rsync_remote_source: "{{ (rsync_remote_user ~ '@') if rsync_remote_user else '' }}{{ rsync_remote_host }}:{{ resources_dir_remote }}"
     rsync_ssh_command: >-
       ssh
-      -p {{ ansible_port | default(22) }}
-      {% if ansible_ssh_private_key_file is defined %}-i {{ ansible_ssh_private_key_file }}{% endif %}
-      {{ ansible_ssh_common_args | default('') }}
+      -p {{ rsync_remote_port }}
+      {% if rsync_remote_key %}-i {{ rsync_remote_key }}{% endif %}
+      {{ rsync_remote_common_args }}
 
   tasks:
     - name: Ensure local backup directory exists

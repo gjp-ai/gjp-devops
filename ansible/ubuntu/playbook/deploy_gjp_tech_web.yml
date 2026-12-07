@@ -1,0 +1,91 @@
+- name: deploy gjp-tech-web to nginx
+  hosts: all
+  become: yes
+
+  vars:
+    web_root: /var/www/gjp/tech
+    web_root_new: "{{ web_root }}.new"
+    web_root_old: "{{ web_root }}.old"
+    dist_dir: "{{ playbook_dir }}/../../../../gjp-tech/gjp-tech-web/dist"
+    local_archive: /tmp/gjp-tech-web-dist.tar.gz
+    remote_archive: /tmp/gjp-tech-web-dist.tar.gz
+
+  tasks:
+    # ---- On the controller: snapshot dist/ into a single archive ----------
+    - name: Check the local build exists
+      stat:
+        path: "{{ dist_dir }}/index.html"
+      register: dist_index
+      delegate_to: localhost
+      become: no
+      run_once: yes
+
+    - name: Fail if dist/ has not been built
+      assert:
+        that: dist_index.stat.exists
+        fail_msg: "{{ dist_dir }}/index.html not found - run the build first."
+      run_once: yes
+
+    - name: Pack dist/ into one archive
+      command: tar -czf {{ local_archive }} -C {{ dist_dir }} .
+      environment:
+        COPYFILE_DISABLE: "1"   # stop macOS tar adding ._* metadata files
+      delegate_to: localhost
+      become: no
+      run_once: yes
+      changed_when: false
+
+    # ---- On the server: unpack into a fresh dir, then swap it in ----------
+    - name: Upload archive
+      copy:
+        src: "{{ local_archive }}"
+        dest: "{{ remote_archive }}"
+        mode: '0644'
+
+    - name: Remove leftover staging directory
+      file:
+        path: "{{ web_root_new }}"
+        state: absent
+
+    - name: Create staging directory
+      file:
+        path: "{{ web_root_new }}"
+        state: directory
+        mode: '0755'
+
+    - name: Extract build into staging directory
+      unarchive:
+        src: "{{ remote_archive }}"
+        dest: "{{ web_root_new }}"
+        remote_src: yes
+        extra_opts:
+          - --no-same-owner        # files owned by root, not the Mac uid
+          - --no-same-permissions  # apply umask -> 0644 files / 0755 dirs
+
+    - name: Replace {{ web_root }} with the new build
+      shell: |
+        set -e
+        rm -rf "{{ web_root_old }}"
+        if [ -d "{{ web_root }}" ]; then mv "{{ web_root }}" "{{ web_root_old }}"; fi
+        mv "{{ web_root_new }}" "{{ web_root }}"
+        rm -rf "{{ web_root_old }}"
+      notify: Reload Nginx
+
+    - name: Remove uploaded archive
+      file:
+        path: "{{ remote_archive }}"
+        state: absent
+
+    - name: Remove local archive
+      file:
+        path: "{{ local_archive }}"
+        state: absent
+      delegate_to: localhost
+      become: no
+      run_once: yes
+
+  handlers:
+    - name: Reload Nginx
+      service:
+        name: nginx
+        state: reloaded

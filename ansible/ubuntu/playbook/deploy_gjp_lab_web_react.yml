@@ -1,0 +1,23 @@
+- name: deploy gjp-lab-web-react to nginx
+  hosts: all
+  become: yes
+      
+  tasks:
+    - name: Create directory /var/www/gjp/lab/react
+      file:
+        path: /var/www/gjp/lab/react  # Change this path to your desired directory
+        state: directory
+        mode: '0755'
+
+    - name: Upload build to /var/www/gjp/lab/react
+      copy:
+        src: "../../../../gjp-lab/gjp-lab-web-react/dist/"
+        dest: "/var/www/gjp/lab/react"
+        mode: 0755
+      notify: Restart Nginx
+
+  handlers:
+    - name: Restart Nginx
+      service:
+        name: nginx
+        state: restarted
