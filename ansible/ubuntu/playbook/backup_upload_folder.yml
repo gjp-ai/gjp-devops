@@ -3,7 +3,8 @@
   hosts: all
   vars:
     resources_dir_remote: /var/www/gjp/upload/
-    local_backup_dir: "{{ lookup('env', 'HOME') }}/Library/CloudStorage/OneDrive-Personal/GJP-AI/Backup/gjp/upload/"
+    # local_backup_dir: "{{ lookup('env', 'HOME') }}/Library/CloudStorage/OneDrive-Personal/Shared/ganjianping1984_ai/project/gjp/upload/"
+    local_backup_dir: "{{ lookup('env', 'HOME') }}/Local/Resources/remote/upload"
     rsync_remote_user: "{{ backup_upload_remote_user | default(hostvars[inventory_hostname].ansible_user | default(hostvars[inventory_hostname].ansible_ssh_user | default('root'))) }}"
     rsync_remote_host: "{{ hostvars[inventory_hostname].ansible_host | default(inventory_hostname) }}"
     rsync_remote_port: "{{ hostvars[inventory_hostname].ansible_port | default(22) }}"
