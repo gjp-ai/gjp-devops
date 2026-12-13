@@ -1,2 +1,4 @@
 .DS_Store
 login.sh
+.well-known
+gjp-servers/web-servers/ansible/ubuntu/files/nginx/etc/nginx/ssl

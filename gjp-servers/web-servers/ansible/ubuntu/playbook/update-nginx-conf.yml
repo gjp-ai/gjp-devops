@@ -1,0 +1,30 @@
+- name: Update nginx.conf & reload Nginx on Ubuntu
+  hosts: web
+  become: true
+  vars:
+    domains:
+      - www.ganjianping.com
+      
+  tasks:
+  
+    - name: Copy nginx conf files to the server
+      template:
+        src: ../files/nginx/etc/nginx/sites-available/nginx.conf
+        # src: ../files/nginx/etc/nginx/sites-available/nginx_http.conf
+        dest: /etc/nginx/sites-available/{{item}}.conf
+      with_items: "{{ domains }}"
+      notify: Reload Nginx
+
+  handlers:
+    # Both handlers listen to "Reload Nginx" and run in this order:
+    # if "nginx -t" fails, the play stops and the running Nginx is untouched.
+    - name: Check Nginx config
+      command: nginx -t
+      changed_when: false
+      listen: Reload Nginx
+
+    - name: Reload Nginx service
+      service:
+        name: nginx
+        state: reloaded
+      listen: Reload Nginx

@@ -1,0 +1,50 @@
+- name: Installing SSL cert and key to Nginx on Ubuntu
+  hosts: web
+  become: true
+  vars:
+    domains:
+      - www.ganjianping.com
+      
+  tasks:
+    - name: Create SSL directory
+      file:
+        path: /etc/nginx/ssl  # Change this path to your desired directory
+        state: directory
+        mode: '0755'  # Specify the desired permissions for the directory
+
+    # copy only changes the server when the local file is different, so a
+    # renewed cert/key is deployed automatically and Nginx is reloaded.
+    - name: Copy cert files to the ssl folders
+      copy:
+        src: "../files/nginx/etc/nginx/ssl/{{item}}.crt"
+        dest: "/etc/nginx/ssl/{{item}}.crt"
+        owner: root
+        group: root
+        mode: '0644'
+      with_items: "{{ domains }}"
+      notify: Reload Nginx
+
+    - name: Copy private key files to the ssl folders
+      copy:
+        src: "../files/nginx/etc/nginx/ssl/{{item}}.key"
+        dest: "/etc/nginx/ssl/{{item}}.key"
+        owner: root
+        group: root
+        mode: '0600'
+      with_items: "{{ domains }}"
+      diff: false   # never print the private key in --diff output
+      notify: Reload Nginx
+
+  handlers:
+    # Both handlers listen to "Reload Nginx" and run in this order:
+    # if "nginx -t" fails, the play stops and the running Nginx is untouched.
+    - name: Check Nginx config
+      command: nginx -t
+      changed_when: false
+      listen: Reload Nginx
+
+    - name: Reload Nginx service
+      service:
+        name: nginx
+        state: reloaded
+      listen: Reload Nginx

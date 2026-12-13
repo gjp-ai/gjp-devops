@@ -1,0 +1,26 @@
+# Install Nginx only (no site config).
+# Run with: ./scripts/1-install-nginx.sh
+- name: Install Nginx
+  hosts: web
+  become: true
+
+  tasks:
+    - name: Install Nginx
+      apt:
+        name: nginx
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Start Nginx now and on every boot
+      service:
+        name: nginx
+        state: started
+        enabled: true
+      # A --check dry run on a fresh server has no nginx service yet.
+      ignore_errors: "{{ ansible_check_mode }}"
+
+    - name: Smoke test - Nginx answers on port 80
+      uri:
+        url: http://127.0.0.1/
+        status_code: 200

@@ -1,0 +1,102 @@
+- name: Deploy the website to Nginx on Ubuntu
+  hosts: web
+  become: true
+  vars:
+    domains:
+      - www.ganjianping.com
+    site_src: "{{ playbook_dir }}/../files/nginx/var/www"
+
+  tasks:
+    # List the local website files and folders, skipping macOS .DS_Store files.
+    - name: Find website folders on this computer
+      find:
+        paths: "{{ site_src }}/{{ item }}"
+        recurse: true
+        hidden: true
+        file_type: directory
+      delegate_to: localhost
+      become: false
+      register: site_dirs
+      with_items: "{{ domains }}"
+
+    - name: Find website files on this computer (skip .DS_Store)
+      find:
+        paths: "{{ site_src }}/{{ item }}"
+        recurse: true
+        hidden: true
+        file_type: file
+        excludes: ".DS_Store"
+      delegate_to: localhost
+      become: false
+      register: site_files
+      with_items: "{{ domains }}"
+
+    - name: Create the document root folders
+      file:
+        path: "/var/www/{{ item }}"
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+      with_items: "{{ domains }}"
+
+    - name: Create the sub folders (e.g. .well-known/pki-validation)
+      file:
+        path: "/var/www/{{ item.0.item }}/{{ item.1.path | relpath(site_src ~ '/' ~ item.0.item) }}"
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+      loop: "{{ site_dirs.results | subelements('files') }}"
+      loop_control:
+        label: "/var/www/{{ item.0.item }}/{{ item.1.path | relpath(site_src ~ '/' ~ item.0.item) }}"
+
+    # copy only changes files that differ, so edits and new files are always deployed.
+    - name: Copy website files to the server's document root
+      copy:
+        src: "{{ item.1.path }}"
+        dest: "/var/www/{{ item.0.item }}/{{ item.1.path | relpath(site_src ~ '/' ~ item.0.item) }}"
+        owner: root
+        group: root
+        mode: '0644'
+      loop: "{{ site_files.results | subelements('files') }}"
+      loop_control:
+        label: "/var/www/{{ item.0.item }}/{{ item.1.path | relpath(site_src ~ '/' ~ item.0.item) }}"
+
+    - name: delete default nginx site
+      file:
+        path: "/etc/nginx/{{item}}/default"
+        state: absent
+      with_items:
+        - "sites-enabled"
+        - "sites-available"
+      notify: Reload Nginx
+
+    - name: Copy nginx conf files to the server
+      template:
+        src: ../files/nginx/etc/nginx/sites-available/nginx.conf
+        dest: /etc/nginx/sites-available/{{item}}.conf
+      with_items: "{{ domains }}"
+      notify: Reload Nginx
+
+    - name: Enable new site
+      file:
+        src: "/etc/nginx/sites-available/{{item}}.conf"
+        dest: "/etc/nginx/sites-enabled/{{item}}.conf"
+        state: link
+      with_items: "{{domains}}"
+      notify: Reload Nginx
+
+  handlers:
+    # Both handlers listen to "Reload Nginx" and run in this order:
+    # if "nginx -t" fails, the play stops and the running Nginx is untouched.
+    - name: Check Nginx config
+      command: nginx -t
+      changed_when: false
+      listen: Reload Nginx
+
+    - name: Reload Nginx service
+      service:
+        name: nginx
+        state: reloaded
+      listen: Reload Nginx
