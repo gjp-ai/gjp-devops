@@ -16,7 +16,7 @@ server; everything installed on it is done here.
 ```
 ansible.cfg                       settings (uses inventory/hosts.ini, no -i needed)
 inventory/hosts.ini               the server and the SSH key (~/.ssh/id_rsa)
-playbook/1-install-nginx.yml      step 1: install and start Nginx
+playbook/1-install-nginx.yml      step 1: install and start Nginx, open 22/80/443 in ufw
 playbook/2-deploy-ssl.yml         step 2: SSL cert + key
 playbook/3-deploy-site.yml        step 3: website files + site config, enable site
 playbook/update-nginx-conf.yml    any time: re-send the Nginx site config
@@ -46,14 +46,14 @@ Run the steps in order. Add `--check` to any script for a dry run.
 
 ```bash
 ./scripts/ping.sh               # check Ansible can log in ("pong")
-./scripts/1-install-nginx.sh    # install Nginx, start it, enable on boot
+./scripts/1-install-nginx.sh    # install Nginx, start it, enable on boot, open ufw ports
 ./scripts/2-deploy-ssl.sh       # SSL cert and key
 ./scripts/3-deploy-site.sh      # website files, site config, enable the site
 ```
 
 | Step | What it does |
 |---|---|
-| 1-install-nginx | Installs the `nginx` package, starts it, checks port 80 answers. |
+| 1-install-nginx | Installs the `nginx` package, starts it, opens ports 22/80/443 in the ufw firewall (Vultr's image allows only SSH), checks port 80 answers. It never enables ufw or changes its default policy. |
 | 2-deploy-ssl | Copies `{domain}.crt` (0644) and `{domain}.key` (0600) to `/etc/nginx/ssl/`. |
 | 3-deploy-site | Copies `files/nginx/var/www/{domain}/` to `/var/www/{domain}/` (skips `.DS_Store`) and `nginx.conf` to `/etc/nginx/sites-available/{domain}.conf`, removes Ubuntu's default site, links the site into `sites-enabled`. |
 

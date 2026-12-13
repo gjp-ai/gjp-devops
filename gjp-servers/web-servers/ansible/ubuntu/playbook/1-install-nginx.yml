@@ -1,4 +1,4 @@
-# Install Nginx only (no site config).
+# Install Nginx only (no site config), and open ports 22/80/443 in the ufw firewall.
 # Run with: ./scripts/1-install-nginx.sh
 - name: Install Nginx
   hosts: web
@@ -19,6 +19,18 @@
         enabled: true
       # A --check dry run on a fresh server has no nginx service yet.
       ignore_errors: "{{ ansible_check_mode }}"
+
+    # Vultr's Ubuntu image turns ufw on with only SSH allowed, which silently
+    # blocks the website. SSH (22) is allowed first so you can never lock yourself out.
+    - name: Allow SSH, HTTP and HTTPS through the ufw firewall
+      community.general.ufw:
+        rule: allow
+        port: "{{ item }}"
+        proto: tcp
+      loop:
+        - "22"
+        - "80"
+        - "443"
 
     - name: Smoke test - Nginx answers on port 80
       uri:
